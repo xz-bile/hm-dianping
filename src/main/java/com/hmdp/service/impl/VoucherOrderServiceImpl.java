@@ -7,6 +7,7 @@ import com.hmdp.mapper.VoucherOrderMapper;
 import com.hmdp.service.ISeckillVoucherService;
 import com.hmdp.service.IVoucherOrderService;
 import com.hmdp.utils.RedisWorker;
+import com.hmdp.utils.SimpleRedisLock;
 import com.hmdp.utils.UserHolder;
 
 import lombok.Synchronized;
@@ -18,6 +19,7 @@ import java.time.LocalDateTime;
 import javax.annotation.Resource;
 
 import org.springframework.aop.framework.AopContext;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,6 +31,9 @@ public class VoucherOrderServiceImpl extends ServiceImpl<VoucherOrderMapper, Vou
 
   @Resource 
   private RedisWorker redisWorker;
+
+  @Resource 
+  private StringRedisTemplate stringRedisTemplate;
 
   @Override
   public Result seckillVoucher(Long voucherId) {
@@ -51,10 +56,21 @@ public class VoucherOrderServiceImpl extends ServiceImpl<VoucherOrderMapper, Vou
     }
 
     Long userId=UserHolder.getUser().getId();
-    //
-    synchronized(userId.toString().intern()){ //toString比较内存地址，intern比较值
-      //获取代理对象（解决内部事务没有生效问题）
-      IVoucherOrderService proxy =(IVoucherOrderService) AopContext.currentProxy();
+    
+    //创建所对象
+    SimpleRedisLock simpleRedisLock=new SimpleRedisLock("order"+userId, stringRedisTemplate);
+
+    //获取锁
+    boolean isLock=simpleRedisLock.tryLock(1200);
+
+    if(!isLock){
+      //获取锁失败
+      return Result.fail("不能重复下单");
+    }
+    else{
+      //获取代理对象
+      IVoucherOrderService proxy=(IVoucherOrderService) AopContext.currentProxy();
+      //执行秒杀下单
       return proxy.createVoucherORder(voucherId);
     }
   }
