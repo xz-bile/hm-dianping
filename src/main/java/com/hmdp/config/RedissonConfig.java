@@ -10,11 +10,11 @@ import org.springframework.context.annotation.Configuration;
 public class RedissonConfig {
   @Bean 
   public RedissonClient redissonClient() {
-    // 创建配置
     Config config = new Config();
-    // 添加配置文件
-    config.useSingleServer().setAddress("redis://192.168.150.101:6379");
-     // 创建客户端
+    // 🚨 改成你本地的 Redis 地址
+    config.useSingleServer().setAddress("redis://127.0.0.1:6379");
+    // 如果你本地 redis 有密码，放开下面这行
+    // config.useSingleServer().setPassword("123456");
     return Redisson.create(config);
   }
 }
